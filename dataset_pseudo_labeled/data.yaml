@@ -1,0 +1,8 @@
+path: /Users/rendioktavian/rendy/test_kematangan/dataset_pseudo_labeled
+train: images
+val: images
+names:
+  0: overripe_apple
+  1: overripe_pear
+  2: ripe_apple
+  3: ripe_pear

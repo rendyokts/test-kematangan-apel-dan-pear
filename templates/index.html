@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dashboard YOLOv8 - Kematangan Buah</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="hero">
+        <p class="kicker">Model Evaluation Dashboard</p>
+        <h1>YOLOv8 - Kematangan Apel & Pear</h1>
+        <p class="subtitle">Ringkasan performa training dan UI test kematangan buah dari gambar.</p>
+      </header>
+
+      <section class="panel">
+        <h2>Test Kematangan (Upload Gambar)</h2>
+        <p class="subtitle">Model aktif: <strong>{{ model_path }}</strong></p>
+        <p class="subtitle">Kelas model aktif:
+          {% if model_classes %}
+            <strong>{{ model_classes|join(', ') }}</strong>
+          {% else %}
+            <strong>(belum bisa dibaca / model belum siap)</strong>
+          {% endif %}
+        </p>
+        {% if message %}
+        <p class="message">{{ message }}</p>
+        {% endif %}
+
+        <div class="grid-2">
+          <form class="upload-form" action="/predict-single" method="post" enctype="multipart/form-data">
+            <h3>Single Image</h3>
+            <label>Confidence Threshold: <strong>{{ '%.2f'|format(default_conf) }}</strong></label>
+            <input type="range" name="conf" min="0.01" max="0.95" step="0.01" value="{{ '%.2f'|format(default_conf) }}" oninput="this.previousElementSibling.querySelector('strong').textContent = Number(this.value).toFixed(2)" />
+            <label>Image Size (imgsz)</label>
+            <select name="imgsz">
+              {% for opt in imgsz_options %}
+              <option value="{{ opt }}" {% if opt == default_imgsz %}selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+            </select>
+            <input type="file" name="image" accept="image/*" required />
+            <button type="submit">Deteksi 1 Gambar</button>
+          </form>
+
+          <form class="upload-form" action="/predict-batch" method="post" enctype="multipart/form-data">
+            <h3>Batch / Folder</h3>
+            <label>Confidence Threshold: <strong>{{ '%.2f'|format(default_conf) }}</strong></label>
+            <input type="range" name="conf" min="0.01" max="0.95" step="0.01" value="{{ '%.2f'|format(default_conf) }}" oninput="this.previousElementSibling.querySelector('strong').textContent = Number(this.value).toFixed(2)" />
+            <label>Image Size (imgsz)</label>
+            <select name="imgsz">
+              {% for opt in imgsz_options %}
+              <option value="{{ opt }}" {% if opt == default_imgsz %}selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+            </select>
+            <input type="file" name="images" accept="image/*" multiple webkitdirectory directory required />
+            <button type="submit">Deteksi Banyak Gambar</button>
+            <p class="hint">Tip: bisa pilih banyak file sekaligus atau pilih folder gambar.</p>
+          </form>
+        </div>
+      </section>
+
+      {% if single_result %}
+      <section class="panel">
+        <h2>Hasil Single Image</h2>
+        <article class="artifact-card">
+          {% if single_result.result_url %}
+          <img src="{{ single_result.result_url }}" alt="hasil single image" />
+          {% endif %}
+          <h3>{{ single_result.filename }}</h3>
+          {% if single_result.error %}
+          <p>{{ single_result.error }}</p>
+          {% else %}
+          <ul>
+            {% if single_result.detections|length == 0 %}
+            <li>Tidak ada objek terdeteksi.</li>
+            {% endif %}
+            {% for d in single_result.detections %}
+            <li>{{ d.class_name }} | conf={{ '%.3f'|format(d.confidence) }} | bbox={{ d.bbox }}</li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+        </article>
+      </section>
+      {% endif %}
+
+      {% if batch_results %}
+      <section class="panel">
+        <h2>Hasil Batch</h2>
+        <div class="artifact-grid">
+          {% for item in batch_results %}
+          <article class="artifact-card">
+            {% if item.result_url %}
+            <img src="{{ item.result_url }}" alt="hasil {{ item.filename }}" />
+            {% endif %}
+            <h3>{{ item.filename }}</h3>
+            {% if item.error %}
+            <p>{{ item.error }}</p>
+            {% else %}
+            <ul>
+              {% if item.detections|length == 0 %}
+              <li>Tidak ada objek terdeteksi.</li>
+              {% endif %}
+              {% for d in item.detections %}
+              <li>{{ d.class_name }} | conf={{ '%.3f'|format(d.confidence) }}</li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          </article>
+          {% endfor %}
+        </div>
+      </section>
+
+      {% if batch_summary %}
+      <section class="panel">
+        <h2>Ringkasan Inference Batch Terakhir</h2>
+        <ul>
+          <li>Total gambar diproses: <strong>{{ batch_summary.images_total }}</strong></li>
+          <li>Gambar berhasil dibaca: <strong>{{ batch_summary.images_success }}</strong></li>
+          <li>Gambar yang ada deteksi: <strong>{{ batch_summary.images_with_detection }}</strong></li>
+          <li>Total objek terdeteksi: <strong>{{ batch_summary.detections_total }}</strong></li>
+          <li>Rata-rata confidence deteksi: <strong>{{ '%.3f'|format(batch_summary.avg_confidence) }}</strong></li>
+          <li>Rata-rata speed preprocess: <strong>{{ '%.2f'|format(batch_summary.avg_speed_pre_ms) }} ms/image</strong></li>
+          <li>Rata-rata speed inference: <strong>{{ '%.2f'|format(batch_summary.avg_speed_inf_ms) }} ms/image</strong></li>
+          <li>Rata-rata speed postprocess: <strong>{{ '%.2f'|format(batch_summary.avg_speed_post_ms) }} ms/image</strong></li>
+        </ul>
+
+        <h3>Per Kelas (dari hasil deteksi batch)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Kelas</th>
+              <th>Jumlah Deteksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if batch_summary.per_class_counts|length == 0 %}
+            <tr>
+              <td colspan="2">Belum ada objek terdeteksi di batch ini.</td>
+            </tr>
+            {% endif %}
+            {% for c in batch_summary.per_class_counts %}
+            <tr>
+              <td>{{ c.name }}</td>
+              <td>{{ c.count }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+      {% endif %}
+      {% endif %}
+
+      <section class="cards">
+        <article class="card metric">
+          <h2>Precision</h2>
+          <p>{{ '%.3f'|format(summary.precision) }}</p>
+        </article>
+        <article class="card metric">
+          <h2>Recall</h2>
+          <p>{{ '%.3f'|format(summary.recall) }}</p>
+        </article>
+        <article class="card metric">
+          <h2>mAP50</h2>
+          <p>{{ '%.3f'|format(summary.map50) }}</p>
+        </article>
+        <article class="card metric">
+          <h2>mAP50-95</h2>
+          <p>{{ '%.3f'|format(summary.map5095) }}</p>
+        </article>
+      </section>
+
+      <section class="panel">
+        <h2>Arti Metrik Utama</h2>
+        <ul>
+          <li><strong>Precision</strong>: dari semua deteksi model, berapa yang benar (semakin tinggi, false positive makin sedikit).</li>
+          <li><strong>Recall</strong>: dari semua objek yang seharusnya terdeteksi, berapa yang berhasil ditemukan (semakin tinggi, false negative makin sedikit).</li>
+          <li><strong>mAP50</strong>: akurasi deteksi pada IoU 0.50 (lebih longgar).</li>
+          <li><strong>mAP50-95</strong>: akurasi deteksi pada IoU 0.50 sampai 0.95 (lebih ketat dan lebih realistis).</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>Konfigurasi & Lingkungan</h2>
+        <div class="grid-2">
+          <ul>
+            <li>Ultralytics: <strong>{{ summary.ultralytics }}</strong></li>
+            <li>Python: <strong>{{ summary.python }}</strong></li>
+            <li>PyTorch: <strong>{{ summary.torch }}</strong></li>
+            <li>Device: <strong>{{ summary.device }}</strong></li>
+          </ul>
+          <ul>
+            <li>Model: <strong>{{ summary.model }}</strong></li>
+            <li>Epochs: <strong>{{ summary.epochs }}</strong></li>
+            <li>Image Size: <strong>{{ summary.imgsz }}</strong></li>
+            <li>Batch: <strong>{{ summary.batch }}</strong></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Per Kelas (Evaluasi Terbaru{% if eval_run_name %}: {{ eval_run_name }}{% endif %})</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Kelas</th>
+              <th>mAP50</th>
+              <th>mAP50-95</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if per_class|length == 0 %}
+            <tr>
+              <td colspan="3">Belum ada data evaluasi. Jalankan evaluate_labeled_dataset.py.</td>
+            </tr>
+            {% endif %}
+            {% for c in per_class %}
+            <tr>
+              <td>{{ c.name }}</td>
+              <td>{% if c.map50 is not none %}{{ '%.3f'|format(c.map50) }}{% else %}-{% endif %}</td>
+              <td>{{ '%.3f'|format(c.map5095) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <p class="hint">Tabel ini menunjukkan performa per kelas. Nilai rendah pada kelas tertentu berarti kelas itu lebih sering salah deteksi/tertukar.</p>
+      </section>
+
+      <section class="panel">
+        <h2>Kecepatan Inference</h2>
+        <ul>
+          <li>Preprocess: <strong>{{ summary.speed_pre }}</strong> / image</li>
+          <li>Inference: <strong>{{ summary.speed_inf }}</strong> / image</li>
+          <li>Postprocess: <strong>{{ summary.speed_post }}</strong> / image</li>
+        </ul>
+        <p class="hint">Inference biasanya komponen waktu terbesar. Nilai lebih kecil berarti prediksi lebih cepat per gambar.</p>
+      </section>
+
+      <section class="panel">
+        <h2>Visual Artifact Evaluasi Terbaru{% if eval_run_name %}: {{ eval_run_name }}{% endif %}</h2>
+        <div class="artifact-grid">
+          {% if artifacts|length == 0 %}
+          <p class="hint">Belum ada artifact evaluasi. Jalankan evaluate_labeled_dataset.py.</p>
+          {% endif %}
+          {% for item in artifacts %}
+          <article class="artifact-card">
+            <img src="{{ item.url }}" alt="{{ item.title }}" />
+            <h3>{{ item.title }}</h3>
+            <p>{{ item.description }}</p>
+            {% if item.title == 'Confusion Matrix' %}
+            <p class="hint">Baris = kelas asli, kolom = prediksi. Nilai diagonal yang besar berarti prediksi benar tinggi.</p>
+            {% elif item.title == 'PR Curve' %}
+            <p class="hint">Kurva precision-recall saat threshold confidence berubah. Semakin ke kanan-atas, semakin baik.</p>
+            {% elif item.title == 'F1 Curve' %}
+            <p class="hint">Menunjukkan skor F1 pada berbagai threshold. Titik puncak biasanya threshold paling seimbang.</p>
+            {% endif %}
+          </article>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section class="panel warning">
+        <h2>Catatan Penting</h2>
+        <ul>
+          {% for note in notes %}
+          <li>{{ note }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>

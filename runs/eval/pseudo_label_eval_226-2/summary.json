@@ -1,0 +1,40 @@
+{
+  "images": 4,
+  "instances": 213,
+  "precision": 0.8655599518429798,
+  "recall": 1.0,
+  "map50": 0.9626872710622709,
+  "map5095": 0.8923939863155418,
+  "speed": {
+    "preprocess": 0.797783180688038,
+    "inference": 154.31777543833363,
+    "loss": 0.00017293290012573774,
+    "postprocess": 1.157395455644227
+  },
+  "per_class": [
+    {
+      "class_id": 0,
+      "name": "overripe_apple",
+      "map50": null,
+      "map5095": 0.8923939863155418
+    },
+    {
+      "class_id": 1,
+      "name": "overripe_pear",
+      "map50": null,
+      "map5095": 0.8380025448235973
+    },
+    {
+      "class_id": 2,
+      "name": "ripe_apple",
+      "map50": null,
+      "map5095": 0.8923939863155418
+    },
+    {
+      "class_id": 3,
+      "name": "ripe_pear",
+      "map50": null,
+      "map5095": 0.9467854278074868
+    }
+  ]
+}
